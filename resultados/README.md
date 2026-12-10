@@ -22,4 +22,11 @@ Um arquivo por rodada, com o nome `<máquina>_<cartucho>_<CPU>_<apelido>.txt`.
   em nenhuma velocidade; a 3,58 MHz, os tempos de gravação são os do Z80 do
   FS-A1ST; o BMLL copia os mesmos 256 bytes a mais; o chuvisco no início do
   retraço vertical não apareceu (no FS-A1ST, que rodou esse teste no R800,
-  apareceu). `SETSMART -40` (barramento a 3,58 MHz) travou o MSX.
+  apareceu). `SETSMART -40` (barramento a 3,58 MHz) travou o MSX com o
+  DOS na Carnivore2.
+- `SM-X-HB_TRH9000_Z80-8.06MHz-bus3.58MHz_djogopatrao.txt`: o mesmo SM-X,
+  com `SETSMART -400A` (CPU a 8,06 MHz, barramento dos cartuchos a 3,58 MHz)
+  e o DOS no cartão SD interno, sem a Carnivore2 (que trava nessa troca).
+  Todos os números iguais aos da rodada de 8,06 MHz com o barramento a
+  10,74 MHz, dentro de um ou dois passos do temporizador. O relógio do MSX
+  estava em 1980.

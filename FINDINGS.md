@@ -13,7 +13,7 @@ explained in the [README](README.md#o-que-cada-linha-diz) (in Portuguese).
 |---|---|---|
 | Machine | Panasonic FS-A1ST (MSX turbo R), unmodified | SM-X HB (OCM-PLD firmware), Z80 at 3.58, 5.37 and 8.06 MHz |
 | V9990 cartridge | TRH9000 | TRH9000 |
-| Storage | Nextor on a CF card (Carnivore2) | the same |
+| Storage | Nextor on a CF card (Carnivore2) | the same; the bus 3.58 MHz run used the SM-X internal SD card |
 | Program | V9MEDIR 1.2-79b8d01 | V9MEDIR 1.5-fa001cd |
 | Date | 2026-12-10 | 2026-12-10 |
 
@@ -24,7 +24,9 @@ Emulator for comparison: openMSX 22.0-345 (master) with
 The SM-X speed was set with KdL's `SETSMART` before each run: `-3F03`
 (3.58 MHz), `-3F41` (5.37 MHz, "Turbo Pana") and `-3F0A` (8.06 MHz, the
 power-on default: a 10.74 MHz Z80 slowed down, with the cartridge bus at
-10.74 MHz). In all three, the cartridge bus follows the CPU (`3F`).
+10.74 MHz). In these three, the cartridge bus follows the CPU (`3F`). A
+fourth run used `-400A`: 8.06 MHz with the cartridge bus forced to 3.58 MHz
+(see [section 8](#8-sm-x-changing-the-cartridge-bus-speed-froze-the-msx-with-dos-on-a-carnivore2)).
 
 PR #2298 by Ricardo Bittencourt (ricbit) adds V9990 command timings that
 were measured on hardware and depend on the beam position. All results
@@ -46,7 +48,7 @@ have other hardware, please [send your results](README.md#como-mandar-o-resultad
 | 5 | Last line where the line interrupt fires | 229 | 229 | 229 |
 | 6 | Palette snow at the start of vertical retrace | **yes** (R800) | no (Z80, all speeds) | not comparable (scripted answers) |
 | 7 | `_WRITE` from a buffer in page 1 under Nextor | **the MSX froze** | not tested (fixed in V9MEDIR 1.2) | froze as well (Sunrise IDE + Nextor 2.1.1) |
-| 8 | `SETSMART -40` (cartridge bus at 3.58 MHz) with Nextor on a Carnivore2 | — | **the MSX froze** | — |
+| 8 | `SETSMART -40` (cartridge bus at 3.58 MHz) | — | **froze with DOS on a Carnivore2**; fine with DOS on the internal SD, and the V9990 results did not change | — |
 
 ## 1. BMLL copies 256 extra bytes when the low byte of the count is 0
 
@@ -119,7 +121,8 @@ On the SM-X, every case also had 0 errors, at 3.58, 5.37 and 8.06 MHz (Z80
 only). At 8.06 MHz, with the cartridge bus at 10.74 MHz, OUTI ran at 3008 ns
 per byte during active display and 2839 ns in vertical retrace, not far
 from the R800's OUTI on the turbo R (2184 ns during active display, 1890 ns
-in retrace), and still no byte was lost.
+in retrace), and still no byte was lost. With the cartridge bus forced to
+3.58 MHz (`SETSMART -400A`), every result was the same.
 
 **Impact.** Wait states between OUTs to P#0 are not needed for correctness,
 at least on these machines.
@@ -237,23 +240,35 @@ the FS-A1ST and in openMSX with Nextor.
 **Workaround.** Under Nextor, do not pass a buffer in page 1 (4000h–7FFFh)
 to `_WRITE`. Copy the data to page 2 or 3 first.
 
-## 8. SM-X: changing the cartridge bus speed froze the MSX
+## 8. SM-X: changing the cartridge bus speed froze the MSX with DOS on a Carnivore2
 
-Not a V9990 finding, but a trap for anyone measuring on an SM-X.
+Mostly a trap for anyone measuring on an SM-X, plus one V9990 result.
 
 `SETSMART -40` sets the SM-X cartridge bus to 3.58 MHz. With Nextor running
 from a Carnivore2 cartridge (CF card), it froze the MSX in three tries: once
 it came back after a very long time, once it dropped into BASIC ("Syntax
 error in 0"), and once it hung with interrupts off (Caps Lock dead, no disk
-activity). Run on its own, `SETSMART -40` froze too. The likely reason is
-that the DOS is running from that cartridge while its bus speed changes,
-but this was not confirmed.
+activity). Run on its own, `SETSMART -40` froze too.
+
+With the Carnivore2 removed and the DOS booted from the SM-X internal SD
+card, `SETSMART -400A` (bus at 3.58 MHz, then CPU at 8.06 MHz) returned at
+once, and the whole V9MEDIR run completed. So the freeze comes from changing
+the bus speed while the DOS runs from that cartridge, not from the SM-X.
 
 `-3F` (the bus follows the CPU, the default) caused no problem at any CPU
-speed.
+speed, from either storage.
+
+**V9990 result.** The run at 8.06 MHz with the bus at 3.58 MHz (from the SD)
+and the one with the bus at 10.74 MHz (from the Carnivore2) gave the same
+numbers: every write rate within 0.06%, every blitter and BMLL time within
+one or two timer ticks, the same bytes copied, and no lost bytes. Runs at
+3.58 MHz from the SD and from the Carnivore2 matched just as closely. Neither
+the bus speed setting nor where the DOS runs from changes V9990 access from
+the CPU. That is expected for the storage: the measurements run from RAM
+with interrupts off and never touch the disk.
 
 **Workaround.** With the DOS on a cartridge, leave the bus speed at its
-default (`3F`).
+default (`3F`), or boot from the internal SD before changing it.
 
 ## Credits
 
