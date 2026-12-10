@@ -1,6 +1,7 @@
 // V9MEDIR: medidas do V9990 no turbo R. Programa do MSX-DOS 2.
 //
-// Grava os resultados em V9MEDIR.TXT e os mostra no console. Grupos:
+// Grava os resultados em V9MEDIR.TXT (ou no primeiro V9MEDnn.TXT livre, se
+// ele já existir) e os mostra no console. Grupos:
 //   1. Gravações da CPU na VRAM (P#0): bytes perdidos e taxa, no R800 e no
 //      Z80, dentro da imagem e no retraço, sem carga, com 125 sprites e com
 //      125 sprites mais o blitter, com OUTI seguidos e com o padrão de
@@ -56,6 +57,9 @@ u8 g_blocks;    // blocos de 16 bytes (OUTI)
 u8 g_port;
 u8 g_opcode;
 u16 g_ticks;
+// Nome do arquivo de resultados. Fica antes de g_txt para não cair na página 1
+// (4000h–7FFFh): o Nextor trava com buffers do DOS ali (ver FileWrite).
+static c8 g_name[13];
 
 static u8 g_buf[WRITE_MAX];
 static u8 g_back[BMLL_WINDOW];
@@ -507,10 +511,50 @@ static u32 Micro(u16 ticks)
     return (u32)ticks * 3911 / 1000;
 }
 
-// Arquivo pelo MSX-DOS 2 (_CREATE 44h, _WRITE 49h, _CLOSE 45h), salvando o
-// IX, que o SDCC exige preservado e o DOS pode destruir.
-static const c8 g_name[] = "V9MEDIR.TXT";
+// Arquivo pelo MSX-DOS 2 (_OPEN 43h, _CREATE 44h, _WRITE 49h, _CLOSE 45h),
+// salvando o IX, que o SDCC exige preservado e o DOS pode destruir.
+// O nome é escolhido no início por ChooseName(): V9MEDIR.TXT ou, se ele já
+// existir, o primeiro livre entre V9MED02.TXT e V9MED99.TXT.
 static u8 g_handle;
+
+// 1 se g_name já existe (abre só para leitura e fecha logo).
+static u8 FileExists(void) __naked
+{
+    __asm
+    push ix
+    ld   de, #_g_name
+    ld   a, #1
+    ld   c, #0x43
+    call 0x0005
+    pop  ix
+    or   a, a
+    jr   nz, 00001$
+    push ix
+    ld   c, #0x45
+    call 0x0005
+    pop  ix
+    ld   a, #1
+    ret
+00001$:
+    xor  a, a
+    ret
+    __endasm;
+}
+
+static void ChooseName(void)
+{
+    static const c8 FIRST[] = "V9MEDIR.TXT";
+    static const c8 NEXT[] = "V9MED00.TXT";
+    for (u8 i = 0; i < sizeof(FIRST); ++i)
+        g_name[i] = FIRST[i];
+    for (u8 n = 2; n < 100 && FileExists(); ++n)
+    {
+        for (u8 i = 0; i < sizeof(NEXT); ++i)
+            g_name[i] = NEXT[i];
+        g_name[5] = '0' + n / 10;
+        g_name[6] = '0' + n % 10;
+    }
+}
 
 static u8 FileCreate(void) __naked
 {
@@ -587,10 +631,21 @@ static void V9Status(const c8* str);
 
 static void SaveFile(void)
 {
-    V9Status("Gravando V9MEDIR.TXT...");
+    c8 status[32];
+    static const c8 SAVING[] = "Gravando ";
+    u8 k = 0;
+    for (u8 i = 0; SAVING[i]; ++i)
+        status[k++] = SAVING[i];
+    for (u8 i = 0; g_name[i]; ++i)
+        status[k++] = g_name[i];
+    status[k++] = '.';
+    status[k++] = '.';
+    status[k++] = '.';
+    status[k] = 0;
+    V9Status(status);
     if (FileCreate())
     {
-        PutS("ERRO: nao consegui criar V9MEDIR.TXT\n");
+        PutS("ERRO: nao consegui criar o arquivo\n");
         g_save_error = TRUE;
         return;
     }
@@ -1415,7 +1470,11 @@ void main(void)
     g_handle = 0;
     g_save_error = FALSE;
     g_v9_ready = FALSE;
+    ChooseName();
     PutS("V9MEDIR " V9MEDIR_VERSION " - medidas do V9990\n");
+    PutS("Arquivo: ");
+    PutS(g_name);
+    PutC('\n');
     if (!V9_Detect())
     {
         PutS("ERRO: V9990 nao encontrado\n");
@@ -1489,13 +1548,13 @@ void main(void)
     if (g_save_error)
     {
         V9Line("ERRO: nao consegui gravar o");
-        V9Line("arquivo V9MEDIR.TXT. O disco");
-        V9Line("esta cheio ou protegido?");
+        V9Line("arquivo. O disco esta cheio");
+        V9Line("ou protegido?");
     }
     else
     {
         V9Line("Fim. Resultados gravados em");
-        V9Line("V9MEDIR.TXT.");
+        V9Line(g_name);
     }
     V9Line("");
     V9Line("Aperte ESPACO para sair e volte");
@@ -1504,5 +1563,7 @@ void main(void)
     SetR8(FALSE, TRUE);
     if (g_turbo_r)
         SetCpu(cpu_at_start);
-    PutS(g_save_error ? "ERRO ao gravar V9MEDIR.TXT\n" : "Fim. Resultados em V9MEDIR.TXT\n");
+    PutS(g_save_error ? "ERRO ao gravar " : "Fim. Resultados em ");
+    PutS(g_name);
+    PutC('\n');
 }

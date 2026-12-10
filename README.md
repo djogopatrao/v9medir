@@ -55,8 +55,10 @@ Passos:
    se viu e **N** se não viu. A primeira etapa é o controle: ali o chuvisco
    deve aparecer.
 7. Aperte espaço para sair e volte o monitor para a saída do MSX. O
-   resultado fica em `V9MEDIR.TXT`, na pasta atual. Se rodar de novo, o
-   arquivo é regravado: renomeie antes (`REN V9MEDIR.TXT RODADA1.TXT`).
+   resultado fica em `V9MEDIR.TXT`, na pasta atual. Desde a versão 1.4, se
+   esse arquivo já existir, o programa usa o primeiro nome livre entre
+   `V9MED02.TXT` e `V9MED99.TXT`, e nenhuma rodada apaga a anterior. O nome
+   usado aparece na tela no fim e na segunda linha do arquivo (`Arquivo:`).
 
 O arquivo é regravado depois de cada grupo de medidas: se algo travar, o que
 já foi medido fica salvo. A última linha da saída do V9990 mostra o passo em
@@ -75,7 +77,7 @@ imita, como alguns firmwares do SM-X), roda tudo. Se não, roda só os grupos
 
 O jeito mais fácil é abrir uma
 [issue com o formulário de resultado](../../issues/new?template=resultado.yml)
-e colar ou anexar o `V9MEDIR.TXT`. Também vale um pull request que acrescente
+e colar ou anexar o `V9MEDIR.TXT` (ou `V9MEDnn.TXT`). Também vale um pull request que acrescente
 o arquivo em `resultados/`, com um nome como
 `<máquina>_<cartucho>_<CPU>_<seu-apelido>.txt`.
 
@@ -177,7 +179,10 @@ Nextor disk and run `V9MEDIR` (the prompts are in Portuguese):
    image or border, **N** if you don't. Stage 1 is the control and should
    show snow.
 5. Press space to exit. Results are in `V9MEDIR.TXT` in the current
-   directory.
+   directory. Since version 1.4, if that file already exists, the program
+   uses the first free name from `V9MED02.TXT` to `V9MED99.TXT`, so no run
+   overwrites another; the name is shown at the end and on the file's
+   second line.
 
 Please send the file through an
 [issue with the result form](../../issues/new?template=resultado.yml) or a

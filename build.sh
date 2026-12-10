@@ -4,7 +4,7 @@
 # sufixo -mod indica mudanças no código ainda sem commit.
 set -euo pipefail
 cd "$(dirname "$0")"
-VERSION=1.3
+VERSION=1.4
 if [[ -z "${MSXGL_ROOT:-}" ]]; then
     echo "Defina MSXGL_ROOT apontando para o checkout do MSXgl." >&2
     exit 2
