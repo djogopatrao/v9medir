@@ -527,16 +527,28 @@ static u8 FileCreate(void) __naked
     __endasm;
 }
 
-static void FileWrite(void) __naked
+// _WRITE (49h) de g_wr_len bytes a partir de g_wr_ptr.
+const u8* g_wr_ptr;
+u16 g_wr_len;
+static void FileWriteChunk(void) __naked
 {
     __asm
     push ix
     ld   a, (_g_handle)
     ld   b, a
-    ld   de, #_g_txt
-    ld   hl, (_g_txt_len)
+    ld   de, (_g_wr_ptr)
+    ld   hl, (_g_wr_len)
     ld   c, #0x49
     call 0x0005
+    pop  ix
+    ret
+    __endasm;
+}
+
+static void FileClose(void) __naked
+{
+    __asm
+    push ix
     ld   a, (_g_handle)
     ld   b, a
     ld   c, #0x45
@@ -544,6 +556,27 @@ static void FileWrite(void) __naked
     pop  ix
     ret
     __endasm;
+}
+
+// Grava g_txt em pedaços de 256 bytes copiados para a pilha (página 3): o
+// buffer fica em 3000h–7000h e cruza a página 1, onde o Nextor põe a ROM da
+// interface durante o acesso ao disco. Gravar direto de lá travava o MSX.
+static void FileWrite(void)
+{
+    u8 chunk[256];
+    for (u16 done = 0; done < g_txt_len; )
+    {
+        u16 n = g_txt_len - done;
+        if (n > sizeof(chunk))
+            n = sizeof(chunk);
+        for (u16 i = 0; i < n; ++i)
+            chunk[i] = (u8)g_txt[done + i];
+        g_wr_ptr = chunk;
+        g_wr_len = n;
+        FileWriteChunk();
+        done += n;
+    }
+    FileClose();
 }
 
 static bool g_save_error;
