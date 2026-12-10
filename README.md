@@ -18,6 +18,11 @@ emuladores ainda não simulam ou simulam sem medida no aparelho:
 Quanto mais máquinas e cartuchos forem medidos, melhor ficam os emuladores
 e os jogos para o V9990. **Rode no seu MSX e mande o resultado!**
 
+**O que já foi medido:** [FINDINGS.md](FINDINGS.md) (em inglês) resume as
+diferenças entre o aparelho e o openMSX, com os números e o que fazer em
+programas e emuladores. A principal: um BMLL com o byte baixo da contagem
+igual a 0 copia 256 bytes a mais.
+
 ## Como rodar
 
 Precisa de:
@@ -143,6 +148,9 @@ Código e binário sob a licença
 ---
 
 ## English summary
+
+**Findings so far:** see [FINDINGS.md](FINDINGS.md). The main one: a BMLL
+whose count has a low byte of 0 copies 256 extra bytes on real hardware.
 
 V9MEDIR is an MSX-DOS 2 program that measures the V9990 (GFX9000,
 Video9000, TRH9000, PowerGraph...) on real MSX hardware: lost bytes and
