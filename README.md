@@ -62,8 +62,14 @@ O arquivo é regravado depois de cada grupo de medidas: se algo travar, o que
 já foi medido fica salvo. A última linha da saída do V9990 mostra o passo em
 andamento (gravando o arquivo, trocando de CPU): se o programa travar, anote
 o que estava escrito ali e na saída do MSX. O programa usa o R800 e o Z80 (troca pela BIOS) e
-volta à CPU do início ao terminar. Sem turbo R, não há temporizador: roda só
-o grupo 1 no Z80, sem tempos, e o grupo 2.
+volta à CPU do início ao terminar. Fora do turbo R, roda só no Z80.
+
+Os tempos precisam do temporizador do turbo R (portas E6h/E7h). Desde a
+versão 1.3, o programa não olha a versão da BIOS: no começo, confere se o
+contador anda no ritmo certo durante 4 quadros do V9990 e anota o resultado
+na linha `Temporizador E6h/E7h`. Se andar (num turbo R ou numa máquina que o
+imita, como alguns firmwares do SM-X), roda tudo. Se não, roda só os grupos
+1 e 2, sem tempos.
 
 ## Como mandar o resultado
 
@@ -175,5 +181,8 @@ Nextor disk and run `V9MEDIR` (the prompts are in Portuguese):
 
 Please send the file through an
 [issue with the result form](../../issues/new?template=resultado.yml) or a
-pull request adding it to `resultados/`. Timing needs a turbo R (system
-timer); on an MSX2/2+ only the write-error test and the BMLL test run.
+pull request adding it to `resultados/`. Timing needs the turbo R system
+timer (ports E6h/E7h). Since version 1.3 the program checks that the timer
+counts at the right rate over 4 V9990 frames instead of trusting the BIOS
+version, so it also times on machines that emulate it. Without it, only the
+write-error test and the BMLL test run.

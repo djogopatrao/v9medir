@@ -15,7 +15,9 @@
 //      ao usuário com S/N).
 //
 // O tempo vem do temporizador do sistema do turbo R (portas E6h/E7h, 3,911 µs
-// por passo). As medidas rodam com as interrupções da CPU desligadas e as do
+// por passo). O programa não confia na versão da BIOS: confere se o contador
+// anda no ritmo certo durante 4 quadros do V9990, e assim usa o temporizador
+// também em máquinas que o imitam (como alguns firmwares do SM-X). As medidas rodam com as interrupções da CPU desligadas e as do
 // V9990 desligadas; a sincronia com o feixe é feita lendo P#5 (VR) e P#6 (HI).
 #include "msxgl.h"
 #include "v9990.h"
@@ -60,7 +62,8 @@ static u8 g_back[BMLL_WINDOW];
 static u8 g_pal[192];
 c8 g_txt[16384];
 u16 g_txt_len;
-static bool g_turbo_r;
+static bool g_turbo_r;   // troca de CPU (R800/Z80) pela BIOS
+static bool g_timer;     // temporizador E6h/E7h no ritmo de 3,911 µs
 static bool g_v9_ready;   // texto do V9990 pronto (depois de Setup())
 
 //=============================================================================
@@ -918,7 +921,7 @@ static void Group1(u8 cpu)
                     PutS(" certo=");
                     PutHex(want, 2);
                 }
-                if (g_turbo_r)
+                if (g_timer)
                 {
                     const u32 us = Micro(best);
                     PutS(" us=");
@@ -1008,7 +1011,7 @@ static void Group2(void)
             PutU(high_n);
             PutS(" alem=");
             PutU(Changed(high_n, BMLL_WINDOW));
-            if (g_turbo_r)
+            if (g_timer)
             {
                 PutS(" us=");
                 PutU(Micro(g_ticks));
@@ -1292,6 +1295,27 @@ static void PutZ80Speed(void)
     PutS(" do V9990)");
 }
 
+// Temporizador E6h/E7h: passos em 4 quadros do V9990 (NTSC 17.068, PAL
+// 20.390, com 3,911 µs por passo). Aceita até 2% de diferença; sem o
+// temporizador, as portas leem um valor fixo (em geral FFFFh).
+static u16 g_timer_ticks;
+static u16 g_timer_want;
+
+static void CheckTimer(void)
+{
+    const bool pal = (V9_GetRegister(7) & 0x08) != 0;
+    g_timer_want = pal ? 20390 : 17068;
+    DisableInterrupt();
+    SyncVR();
+    TimerReset();
+    for (u8 i = 0; i < 4; ++i)
+        SyncVR();
+    g_timer_ticks = TimerRead();
+    EnableInterrupt();
+    const u16 tol = g_timer_want / 50;
+    g_timer = g_timer_ticks > g_timer_want - tol && g_timer_ticks < g_timer_want + tol;
+}
+
 static void Identify(u8 version, u8 cpu_at_start)
 {
     static const c8* const GENERATIONS[] = { "MSX1", "MSX2", "MSX2+", "MSX turbo R" };
@@ -1336,6 +1360,12 @@ static void Identify(u8 version, u8 cpu_at_start)
     PutC('\n');
     if (g_turbo_r)
         PutS("R800: 7,16 MHz (fixo); os testes usam o modo DRAM\n");
+    PutS("Temporizador E6h/E7h: ");
+    PutS(g_timer ? "sim (" : "nao (");
+    PutU(g_timer_ticks);
+    PutS(" passos em 4 quadros; o certo e ");
+    PutU(g_timer_want);
+    PutS(")\n");
 
     PutConsoleS("\nO programa nao identifica o cartucho do V9990.\n");
     const u8 card = Ask("Cartucho do V9990 (ex.: TRH9000, GFX9000, Video9000, PowerGraph): ");
@@ -1394,9 +1424,12 @@ void main(void)
     const u8 version = MsxVersion();
     g_turbo_r = version >= 3;
     const u8 cpu_at_start = g_turbo_r ? GetCpu() : 0;
+    CheckTimer();
     Identify(version, cpu_at_start);
     if (!g_turbo_r)
-        PutS("Sem turbo R: sem tempos, so Z80\n");
+        PutS("Sem turbo R: so Z80\n");
+    if (!g_timer)
+        PutS("Sem temporizador: sem tempos, sem os grupos 3 e 4\n");
     SaveFile();
 
     PutConsoleS("\nAperte Enter e mude o monitor para a\nsaida do V9990: daqui em diante, as\nmensagens aparecem la.\n");
@@ -1412,7 +1445,7 @@ void main(void)
     V9Line("Aperte ESPACO para comecar.");
     WaitSpace();
 
-    V9Group(g_turbo_r ? "Grupo 1 de 4: gravacoes da CPU" : "Grupo 1 de 2: gravacoes da CPU");
+    V9Group(g_timer ? "Grupo 1 de 4: gravacoes da CPU" : "Grupo 1 de 2: gravacoes da CPU");
     PutS("== Grupo 1: gravacoes da CPU na VRAM (4 repeticoes)\n");
     if (g_turbo_r)
     {
@@ -1434,12 +1467,12 @@ void main(void)
     }
     SaveFile();
 
-    V9Group(g_turbo_r ? "Grupo 2 de 4: BMLL" : "Grupo 2 de 2: BMLL");
+    V9Group(g_timer ? "Grupo 2 de 4: BMLL" : "Grupo 2 de 2: BMLL");
     PutS("== Grupo 2: BMLL e o byte baixo da contagem\n");
     Group2();
     SaveFile();
 
-    if (g_turbo_r)
+    if (g_timer)
     {
         V9Group("Grupo 3 de 4: tempo do blitter");
         PutS("== Grupo 3: tempo do blitter (min..max de 3)\n");
