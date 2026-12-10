@@ -1,0 +1,4 @@
+# Saída da compilação e arquivos que o MSXgl gera para o emulador (com o
+# MSX-DOS 2, que não pode ser redistribuído).
+out/
+emul/

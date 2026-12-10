@@ -1,0 +1,39 @@
+name: Resultado do V9MEDIR / V9MEDIR result
+description: Mande o V9MEDIR.TXT do seu MSX / Send the V9MEDIR.TXT from your MSX
+title: "Resultado: <máquina> + <cartucho do V9990>"
+labels: ["resultado"]
+body:
+  - type: input
+    id: maquina
+    attributes:
+      label: Máquina / Machine
+      description: Modelo e modificações (turbo, memória, etc.) / Model and modifications
+      placeholder: Panasonic FS-A1ST, sem modificações
+    validations:
+      required: true
+  - type: input
+    id: cartucho
+    attributes:
+      label: Cartucho do V9990 / V9990 cartridge
+      description: Modelo, versão e onde estava encaixado (slot, expansor) / Model, revision and slot
+      placeholder: GFX9000 no slot 2
+    validations:
+      required: true
+  - type: input
+    id: disco
+    attributes:
+      label: Disco e sistema / Disk and DOS
+      placeholder: Nextor 2.1 num cartão SD / MSX-DOS 2.20 em disquete
+  - type: textarea
+    id: resultado
+    attributes:
+      label: V9MEDIR.TXT
+      description: Cole o conteúdo do arquivo ou anexe-o / Paste the file contents or attach it
+      render: text
+    validations:
+      required: true
+  - type: textarea
+    id: notas
+    attributes:
+      label: Observações / Notes
+      description: Algo estranho na imagem, travamentos, segunda rodada... / Anything odd, hangs, a second run...
