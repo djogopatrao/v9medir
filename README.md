@@ -54,7 +54,9 @@ Passos:
    arquivo é regravado: renomeie antes (`REN V9MEDIR.TXT RODADA1.TXT`).
 
 O arquivo é regravado depois de cada grupo de medidas: se algo travar, o que
-já foi medido fica salvo. O programa usa o R800 e o Z80 (troca pela BIOS) e
+já foi medido fica salvo. A última linha da saída do V9990 mostra o passo em
+andamento (gravando o arquivo, trocando de CPU): se o programa travar, anote
+o que estava escrito ali e na saída do MSX. O programa usa o R800 e o Z80 (troca pela BIOS) e
 volta à CPU do início ao terminar. Sem turbo R, não há temporizador: roda só
 o grupo 1 no Z80, sem tempos, e o grupo 2.
 
@@ -76,7 +78,10 @@ um script, não de alguém olhando a tela.
 
 ## O que cada linha diz
 
-O cabeçalho traz a geração do MSX (MSXVER e os bytes 002Bh/002Ch da BIOS), o
+A primeira linha traz a versão do programa e o commit do código-fonte que
+gerou o executável (por exemplo, `V9MEDIR 1.1-1a2b3c4`; o sufixo `-mod`
+indica um executável compilado com mudanças sem commit). O resto do
+cabeçalho traz a geração do MSX (MSXVER e os bytes 002Bh/002Ch da BIOS), o
 modelo digitado, a CPU no início, a velocidade do Z80 (voltas de um laço de
 35 ciclos, contando a espera do M1, em 8 quadros do V9990), o cartucho
 digitado e a data e a hora.
@@ -120,7 +125,10 @@ export MSXGL_ROOT=/caminho/do/MSXgl
 ./build.sh
 ```
 
-O programa sai em `out/v9medir.com`.
+O programa sai em `out/v9medir.com`. O `build.sh` grava no programa a versão
+e o commit atual (`source/version.h`). Para publicar um executável: faça o
+commit do código, compile com a árvore limpa e faça um segundo commit só com
+o `bin/V9MEDIR.COM`.
 
 ## Créditos e licença
 

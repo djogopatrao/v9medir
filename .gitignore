@@ -2,3 +2,4 @@
 # MSX-DOS 2, que não pode ser redistribuído).
 out/
 emul/
+source/version.h

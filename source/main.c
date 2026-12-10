@@ -19,6 +19,7 @@
 // V9990 desligadas; a sincronia com o feixe é feita lendo P#5 (VR) e P#6 (HI).
 #include "msxgl.h"
 #include "v9990.h"
+#include "version.h"   // gerado pelo build.sh: V9MEDIR_VERSION
 
 #define P_VRAM      0x60
 #define P_PALETTE   0x61
@@ -60,6 +61,7 @@ static u8 g_pal[192];
 c8 g_txt[16384];
 u16 g_txt_len;
 static bool g_turbo_r;
+static bool g_v9_ready;   // texto do V9990 pronto (depois de Setup())
 
 //=============================================================================
 // Assembly
@@ -545,9 +547,11 @@ static void FileWrite(void) __naked
 }
 
 static bool g_save_error;
+static void V9Status(const c8* str);
 
 static void SaveFile(void)
 {
+    V9Status("Gravando V9MEDIR.TXT...");
     if (FileCreate())
     {
         PutS("ERRO: nao consegui criar V9MEDIR.TXT\n");
@@ -555,15 +559,31 @@ static void SaveFile(void)
         return;
     }
     FileWrite();
+    V9Status("");
 }
 
 //=============================================================================
 // V9990
 //=============================================================================
 
-static void Reg(u8 reg, u8 value)
+// Registrador do V9990 sem mudar o estado das interrupções: com DI durante a
+// gravação, mas sem religar (EI) se elas já estavam desligadas, como dentro
+// das medidas. LD A,I copia o IFF2 para o flag P/V.
+static void Reg(u8 reg, u8 value) __naked
 {
-    V9_SetRegister(reg, value);
+    reg; value;
+    __asm
+    ld   e, a
+    ld   a, i
+    di
+    ld   a, e
+    out  (P_REG_SEL), a
+    ld   a, l
+    out  (P_REG_DATA), a
+    ret  po
+    ei
+    ret
+    __endasm;
 }
 
 static void SetR8(bool display, bool sprites)
@@ -660,13 +680,16 @@ static void Setup(void)
     for (u8 i = 0; i < 12; ++i)
         V9_SetPort(P_VRAM, 0xD8);
     MakeFont();
+    EnableInterrupt();
+    g_v9_ready = TRUE;
 }
 
 //=============================================================================
 // Mensagens na imagem do V9990 (nem sempre há um segundo monitor)
 //=============================================================================
 
-// Linha de texto na camada B, abaixo dos sprites (linhas 144–207 da imagem).
+// Linha de texto na camada B, abaixo dos sprites (linhas 144–207 da imagem);
+// a última linha fica para V9Status().
 // O texto também vai para o console do MSX, mas não para o arquivo.
 static u8 g_v9_row;
 
@@ -677,6 +700,7 @@ static void V9Clear(void)
         V9_SetWriteAddress(V9_P1_PNT_B + (u32)(V9_TEXT_ROW0 + row) * 128);
         V9_FillVRAM_CurrentAddr(0, 64);
     }
+    EnableInterrupt();
     g_v9_row = 0;
     PutConsoleS("\n");
 }
@@ -694,7 +718,35 @@ static void V9Line(const c8* str)
         V9_SetPort(P_VRAM, c >= 0x20 && c < 0x80 ? c - 0x20 + 1 : 1);
         V9_SetPort(P_VRAM, 0);
     }
+    EnableInterrupt();
     ++g_v9_row;
+}
+
+// Passo em andamento na última linha do texto, com a imagem ligada, para
+// saber onde o programa parou se travar. Só no console e no V9990.
+static void V9Status(const c8* str)
+{
+    if (*str)
+    {
+        PutConsoleS(str);
+        PutConsoleS("\n");
+    }
+    if (!g_v9_ready)
+        return;
+    SetR8(TRUE, TRUE);
+    V9_SetWriteAddress(V9_P1_PNT_B + (u32)(V9_TEXT_ROW0 + V9_TEXT_ROWS - 1) * 128);
+    u8 col = 0;
+    for (; col < 32 && *str; ++col, ++str)
+    {
+        V9_SetPort(P_VRAM, (u8)*str - 0x20 + 1);
+        V9_SetPort(P_VRAM, 0);
+    }
+    for (; col < 32; ++col)
+    {
+        V9_SetPort(P_VRAM, 0);
+        V9_SetPort(P_VRAM, 0);
+    }
+    EnableInterrupt();
 }
 
 // Espera o espaço ser apertado e solto (linha 8, bit 0), com a imagem ligada.
@@ -1299,7 +1351,8 @@ void main(void)
     g_txt_len = 0;
     g_handle = 0;
     g_save_error = FALSE;
-    PutS("V9MEDIR 1.0 - medidas do V9990\n");
+    g_v9_ready = FALSE;
+    PutS("V9MEDIR " V9MEDIR_VERSION " - medidas do V9990\n");
     if (!V9_Detect())
     {
         PutS("ERRO: V9990 nao encontrado\n");
@@ -1317,13 +1370,12 @@ void main(void)
     ReadLine();
     Setup();
     V9Clear();
-    V9Line("V9MEDIR 1.0 - medidas do V9990");
+    V9Line("V9MEDIR - medidas do V9990");
+    V9Line("Versao " V9MEDIR_VERSION);
     V9Line("");
-    V9Line("As medidas levam cerca de um");
-    V9Line("minuto. Nao aperte nada durante");
-    V9Line("elas: a imagem vai apagar e");
-    V9Line("piscar.");
-    V9Line("");
+    V9Line("Leva cerca de um minuto. Nao");
+    V9Line("aperte nada: a imagem vai");
+    V9Line("apagar e piscar.");
     V9Line("Aperte ESPACO para comecar.");
     WaitSpace();
 
@@ -1331,13 +1383,22 @@ void main(void)
     PutS("== Grupo 1: gravacoes da CPU na VRAM (4 repeticoes)\n");
     if (g_turbo_r)
     {
+        V9Status("Trocando para o R800...");
         SetCpu(0x82);
+        V9Status("");
         Group1(1);
+        SaveFile();
+        V9Status("Trocando para o Z80...");
         SetCpu(0x80);
+        V9Status("");
     }
     Group1(0);
     if (g_turbo_r)
+    {
+        V9Status("Trocando para o R800...");
         SetCpu(0x82);
+        V9Status("");
+    }
     SaveFile();
 
     V9Group(g_turbo_r ? "Grupo 2 de 4: BMLL" : "Grupo 2 de 2: BMLL");
