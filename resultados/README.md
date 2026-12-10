@@ -13,3 +13,13 @@ Um arquivo por rodada, com o nome `<máquina>_<cartucho>_<CPU>_<apelido>.txt`.
   imagem ligada, o R800 grava na VRAM 11% mais devagar sem sprites e 43%
   mais devagar com 125 sprites; o BMLL com o byte baixo da contagem igual a
   0 copia 256 bytes a mais; o tempo do blitter e a HIRQ batem.
+- `SM-X-HB_TRH9000_Z80-3.58MHz_djogopatrao.txt`, `..._Z80-5.37MHz_...` e
+  `..._Z80-8.06MHz_...`: SM-X HB (firmware OCM-PLD), TRH9000, Nextor num
+  cartão CF (Carnivore2), V9MEDIR 1.5-fa001cd (2026-12-10). A velocidade foi
+  ajustada antes de cada rodada com o `SETSMART` do KdL: `-3F03`, `-3F41`
+  (Turbo Pana) e `-3F0A` (o padrão ao ligar, com o barramento dos cartuchos
+  a 10,74 MHz). O SM-X imita o temporizador do turbo R. Nenhum byte perdido
+  em nenhuma velocidade; a 3,58 MHz, os tempos de gravação são os do Z80 do
+  FS-A1ST; o BMLL copia os mesmos 256 bytes a mais; o chuvisco no início do
+  retraço vertical não apareceu (no FS-A1ST, que rodou esse teste no R800,
+  apareceu). `SETSMART -40` (barramento a 3,58 MHz) travou o MSX.

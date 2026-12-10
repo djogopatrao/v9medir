@@ -1,0 +1,108 @@
+V9MEDIR 1.5-fa001cd - medidas do V9990
+Arquivo: V9MED02.TXT
+Geracao: MSX2+ (MSXVER=2, 002B=00, 002C=00, BIOS em 60 Hz)
+Modelo: SM-X HB SETSMART -3F03 (3,58 MHz, barramento junto)
+CPU no inicio: Z80
+Velocidade do Z80: 3,58 MHz (13653 voltas de 35 ciclos em 8 quadros NTSC do V9990)
+Temporizador E6h/E7h: sim (17077 passos em 4 quadros; o certo e 17068)
+V9990: TRH9000
+Data do teste: 2026-12-10 12:23 (relogio do MSX, aceito por argumento)
+Sem turbo R: so Z80
+== Grupo 1: gravacoes da CPU na VRAM (4 repeticoes)
+G1 Z80  imagem  nada        outi      bytes=4096 erros=0 us=5522 ns/byte=5392
+G1 Z80  imagem  nada        jogo      bytes=4096 erros=0 us=9800 ns/byte=9570
+G1 Z80  imagem  nada        jogo+2nop bytes=4096 erros=0 us=12667 ns/byte=12370
+G1 Z80  imagem  nada        jogo+2ex  bytes=4096 erros=0 us=21252 ns/byte=20753
+G1 Z80  imagem  nada        jogo+4ex  bytes=4096 erros=0 us=32699 ns/byte=31932
+G1 Z80  imagem  125spr      outi      bytes=4096 erros=0 us=6163 ns/byte=6018
+G1 Z80  imagem  125spr      jogo      bytes=4096 erros=0 us=9859 ns/byte=9627
+G1 Z80  imagem  125spr      jogo+2nop bytes=4096 erros=0 us=12671 ns/byte=12374
+G1 Z80  imagem  125spr      jogo+2ex  bytes=4096 erros=0 us=21252 ns/byte=20753
+G1 Z80  imagem  125spr      jogo+4ex  bytes=4096 erros=0 us=32699 ns/byte=31932
+G1 Z80  imagem  125spr+blit outi      bytes=4096 erros=0 us=6159 ns/byte=6014
+G1 Z80  imagem  125spr+blit jogo      bytes=4096 erros=0 us=9863 ns/byte=9631
+G1 Z80  imagem  125spr+blit jogo+2nop bytes=4096 erros=0 us=12671 ns/byte=12374
+G1 Z80  imagem  125spr+blit jogo+2ex  bytes=4096 erros=0 us=21252 ns/byte=20753
+G1 Z80  imagem  125spr+blit jogo+4ex  bytes=4096 erros=0 us=32699 ns/byte=31932
+G1 Z80  retraco nada        outi      bytes=1024 erros=0 us=1419 ns/byte=5542
+G1 Z80  retraco nada        jogo      bytes=1024 erros=0 us=2487 ns/byte=9714
+G1 Z80  retraco nada        jogo+2nop bytes=1024 erros=0 us=3210 ns/byte=12539
+G1 Z80  retraco nada        jogo+2ex  bytes=1024 erros=0 us=5361 ns/byte=20941
+G1 Z80  retraco nada        jogo+4ex  bytes=1024 erros=0 us=8224 ns/byte=32125
+G1 Z80  retraco 125spr      outi      bytes=1024 erros=0 us=1419 ns/byte=5542
+G1 Z80  retraco 125spr      jogo      bytes=1024 erros=0 us=2487 ns/byte=9714
+G1 Z80  retraco 125spr      jogo+2nop bytes=1024 erros=0 us=3210 ns/byte=12539
+G1 Z80  retraco 125spr      jogo+2ex  bytes=1024 erros=0 us=5361 ns/byte=20941
+G1 Z80  retraco 125spr      jogo+4ex  bytes=1024 erros=0 us=8224 ns/byte=32125
+G1 Z80  retraco 125spr+blit outi      bytes=1024 erros=0 us=1419 ns/byte=5542
+G1 Z80  retraco 125spr+blit jogo      bytes=1024 erros=0 us=2487 ns/byte=9714
+G1 Z80  retraco 125spr+blit jogo+2nop bytes=1024 erros=0 us=3210 ns/byte=12539
+G1 Z80  retraco 125spr+blit jogo+2ex  bytes=1024 erros=0 us=5361 ns/byte=20941
+G1 Z80  retraco 125spr+blit jogo+4ex  bytes=1024 erros=0 us=8224 ns/byte=32125
+== Grupo 2: BMLL e o byte baixo da contagem
+G2 BMLL n=255 mascara=FF00 baixa: gravados=0/128 alem=0 alta: gravados=127/127 alem=0 us=132
+G2 BMLL n=256 mascara=FF00 baixa: gravados=0/128 alem=0 alta: gravados=128/128 alem=128 us=242
+G2 BMLL n=257 mascara=FF00 baixa: gravados=0/129 alem=0 alta: gravados=128/128 alem=0 us=132
+G2 BMLL n=512 mascara=FF00 baixa: gravados=0/256 alem=0 alta: gravados=256/256 alem=128 us=344
+G2 BMLL n=1023 mascara=FF00 baixa: gravados=0/512 alem=0 alta: gravados=511/511 alem=0 us=453
+G2 BMLL n=1024 mascara=FF00 baixa: gravados=0/512 alem=0 alta: gravados=512/512 alem=128 us=563
+G2 BMLL n=255 mascara=00FF baixa: gravados=128/128 alem=0 alta: gravados=0/127 alem=0 us=132
+G2 BMLL n=256 mascara=00FF baixa: gravados=128/128 alem=128 alta: gravados=0/128 alem=0 us=242
+G2 BMLL n=257 mascara=00FF baixa: gravados=129/129 alem=0 alta: gravados=0/128 alem=0 us=132
+G2 BMLL n=512 mascara=00FF baixa: gravados=256/256 alem=128 alta: gravados=0/256 alem=0 us=344
+G2 BMLL n=1023 mascara=00FF baixa: gravados=512/512 alem=0 alta: gravados=0/511 alem=0 us=453
+G2 BMLL n=1024 mascara=00FF baixa: gravados=512/512 alem=128 alta: gravados=0/512 alem=0 us=563
+G2 BMLL n=255 mascara=FFFF baixa: gravados=128/128 alem=0 alta: gravados=127/127 alem=0 us=132
+G2 BMLL n=256 mascara=FFFF baixa: gravados=128/128 alem=128 alta: gravados=128/128 alem=128 us=242
+G2 BMLL n=257 mascara=FFFF baixa: gravados=129/129 alem=0 alta: gravados=128/128 alem=0 us=132
+G2 BMLL n=512 mascara=FFFF baixa: gravados=256/256 alem=128 alta: gravados=256/256 alem=128 us=344
+G2 BMLL n=1023 mascara=FFFF baixa: gravados=512/512 alem=0 alta: gravados=511/511 alem=0 us=453
+G2 BMLL n=1024 mascara=FFFF baixa: gravados=512/512 alem=128 alta: gravados=512/512 alem=128 us=563
+== Grupo 3: tempo do blitter (min..max de 3)
+G3 desligada        LMMM 16x16  us=144..144
+G3 desligada        LMMM 256x4  us=453..453
+G3 desligada        LMMV 256x4  us=226..226
+G3 desligada        BMLL 255    us=132..132
+G3 desligada        BMLL 256    us=242..242
+G3 desligada        BMLL 257    us=132..132
+G3 desligada        BMLL 1023   us=453..453
+G3 desligada        BMLL 1024   us=563..563
+G3 imagem sem spr   LMMM 16x16  us=344..351
+G3 imagem sem spr   LMMM 256x4  us=1239..1239
+G3 imagem sem spr   LMMV 256x4  us=614..614
+G3 imagem sem spr   BMLL 255    us=320..320
+G3 imagem sem spr   BMLL 256    us=621..621
+G3 imagem sem spr   BMLL 257    us=320..320
+G3 imagem sem spr   BMLL 1023   us=1231..1231
+G3 imagem sem spr   BMLL 1024   us=1525..1525
+G3 imagem 125spr    LMMM 16x16  us=672..688
+G3 imagem 125spr    LMMM 256x4  us=2639..2639
+G3 imagem 125spr    LMMV 256x4  us=1341..1341
+G3 imagem 125spr    BMLL 255    us=672..680
+G3 imagem 125spr    BMLL 256    us=1341..1341
+G3 imagem 125spr    BMLL 257    us=696..696
+G3 imagem 125spr    BMLL 1023   us=2632..2632
+G3 imagem 125spr    BMLL 1024   us=3285..3293
+G3 retraco sem spr  LMMM 16x16  us=144..144
+G3 retraco sem spr  LMMM 256x4  us=453..453
+G3 retraco sem spr  LMMV 256x4  us=226..226
+G3 retraco sem spr  BMLL 255    us=132..132
+G3 retraco sem spr  BMLL 256    us=242..242
+G3 retraco sem spr  BMLL 257    us=132..132
+G3 retraco sem spr  BMLL 1023   us=453..453
+G3 retraco sem spr  BMLL 1024   us=563..563
+G3 retraco 125spr   LMMM 16x16  us=144..144
+G3 retraco 125spr   LMMM 256x4  us=453..453
+G3 retraco 125spr   LMMV 256x4  us=226..226
+G3 retraco 125spr   BMLL 255    us=132..132
+G3 retraco 125spr   BMLL 256    us=242..242
+G3 retraco 125spr   BMLL 257    us=132..132
+G3 retraco 125spr   BMLL 1023   us=453..453
+G3 retraco 125spr   BMLL 1024   us=563..563
+== Grupo 4: paleta
+G4 HIRQ dispara: 220+ 221+ 222+ 223+ 224+ 225+ 226+ 227+ 228+ 229+ 230- 231- 232- 233- 234- 235- 236- 237- 238- 239- 240-
+G4 chuvisco linha 100 (meio da imagem; deve chuviscar): S
+G4 chuvisco inicio do VBlank (VR, borda de baixo): N
+G4 chuvisco interrupcao de linha 226: N
+G4 chuvisco interrupcao de linha 229: N
+G4 chuvisco VR + 16 linhas: N
