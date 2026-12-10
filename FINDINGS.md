@@ -117,9 +117,9 @@ Every case had 0 errors. The fastest was R800 OUTI in vertical retrace, at
 
 On the SM-X, every case also had 0 errors, at 3.58, 5.37 and 8.06 MHz (Z80
 only). At 8.06 MHz, with the cartridge bus at 10.74 MHz, OUTI ran at 3008 ns
-per byte during active display and 2839 ns in vertical retrace: faster than
-the R800 OUTI on the turbo R during active display (2184 ns without sprites,
-2802 with 125), and still no byte was lost.
+per byte during active display and 2839 ns in vertical retrace, not far
+from the R800's OUTI on the turbo R (2184 ns during active display, 1890 ns
+in retrace), and still no byte was lost.
 
 **Impact.** Wait states between OUTs to P#0 are not needed for correctness,
 at least on these machines.
