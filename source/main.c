@@ -15,6 +15,12 @@
 //      chuvisco da gravação da paleta em cada momento do quadro (perguntado
 //      ao usuário com S/N).
 //
+// Argumentos (opcionais) substituem as perguntas digitadas no início:
+//   V9MEDIR /M:modelo /C:cartucho /D:AAAA-MM-DD HH:MM
+// O valor vai até o próximo " /" ou o fim (o MSX-DOS 2 tira as aspas da
+// linha de comando, então um valor não pode conter " /").
+// /D sem valor aceita o relógio do MSX. /? mostra a ajuda.
+//
 // O tempo vem do temporizador do sistema do turbo R (portas E6h/E7h, 3,911 µs
 // por passo). O programa não confia na versão da BIOS: confere se o contador
 // anda no ritmo certo durante 4 quadros do V9990, e assim usa o temporizador
@@ -60,6 +66,13 @@ u16 g_ticks;
 // Nome do arquivo de resultados. Fica antes de g_txt para não cair na página 1
 // (4000h–7FFFh): o Nextor trava com buffers do DOS ali (ver FileWrite).
 static c8 g_name[13];
+// Linha de comando (copiada de 0080h no início) e os valores dos argumentos,
+// apontando para dentro dela; 0 = não informado.
+static c8 g_args[128];
+static c8* g_opt_model;
+static c8* g_opt_card;
+static c8* g_opt_date;
+static bool g_opt_date_set;
 
 static u8 g_buf[WRITE_MAX];
 static u8 g_back[BMLL_WINDOW];
@@ -1371,6 +1384,88 @@ static void CheckTimer(void)
     g_timer = g_timer_ticks > g_timer_want - tol && g_timer_ticks < g_timer_want + tol;
 }
 
+static void PutUsage(void)
+{
+    PutConsoleS(
+        "Uso: V9MEDIR [/M:modelo] [/C:cartucho] [/D[:data]]\n"
+        "  /M:texto  modelo da maquina (e o turbo,\n"
+        "            se houver)\n"
+        "  /C:texto  cartucho do V9990\n"
+        "  /D:texto  data e hora (AAAA-MM-DD HH:MM)\n"
+        "  /D        aceita o relogio do MSX\n"
+        "O valor vai ate o proximo \" /\". Sem\n"
+        "argumento, o programa pergunta.\n"
+        "Ex.: V9MEDIR /M:SM-X HB SETSMART -41\n"
+        "     /C:TRH9000 /D\n");
+}
+
+// Lê a linha de comando. Devolve FALSE (e mostra a ajuda) se pediu ajuda ou
+// se um argumento não foi entendido.
+static bool ReadArgs(void)
+{
+    const u8 n = *(const u8*)0x0080;
+    for (u8 i = 0; i < n && i < sizeof(g_args) - 1; ++i)
+        g_args[i] = *(const c8*)(0x0081 + i);
+    g_args[n < sizeof(g_args) - 1 ? n : sizeof(g_args) - 1] = 0;
+    g_opt_model = 0;
+    g_opt_card = 0;
+    g_opt_date = 0;
+    g_opt_date_set = FALSE;
+    c8* p = g_args;
+    c8* start;
+    for (;;)
+    {
+        while (*p == ' ' || *p == '\t')
+            ++p;
+        if (!*p)
+            return TRUE;
+        start = p;
+        if (*p != '/')
+            break;
+        ++p;
+        c8 key = *p;
+        if (key >= 'a' && key <= 'z')
+            key -= 'a' - 'A';
+        if (key)
+            ++p;
+        c8* value = 0;
+        if (*p == ':' || *p == '=')
+        {
+            ++p;
+            value = p;
+            while (*p && !(*p == '/' && (p[-1] == ' ' || p[-1] == '\t')))
+                ++p;
+            c8* end = p;
+            while (end > value && (end[-1] == ' ' || end[-1] == '\t'))
+                --end;
+            // Se parou num " /", o espaço vira o fim do valor.
+            *end = 0;
+        }
+        else if (*p && *p != ' ' && *p != '\t')
+            break;   // ex.: /MX sem ':'
+        if (value && !*value)
+            value = 0;
+        switch (key)
+        {
+        case 'M': if (!value) goto bad; g_opt_model = value; break;
+        case 'C': if (!value) goto bad; g_opt_card = value; break;
+        case 'D': g_opt_date = value; g_opt_date_set = TRUE; break;
+        case '?':
+        case 'H':
+            PutUsage();
+            return FALSE;
+        default:
+            goto bad;
+        }
+    }
+bad:
+    PutConsoleS("Argumento nao entendido: ");
+    PutConsoleS(start);
+    PutConsoleS("\n");
+    PutUsage();
+    return FALSE;
+}
+
 static void Identify(u8 version, u8 cpu_at_start)
 {
     static const c8* const GENERATIONS[] = { "MSX1", "MSX2", "MSX2+", "MSX turbo R" };
@@ -1391,10 +1486,16 @@ static void Identify(u8 version, u8 cpu_at_start)
     PutS(id1 & 0x80 ? "50 Hz" : "60 Hz");
     PutS(")\n");
 
-    PutConsoleS("\nNao da para saber o modelo exato pela ROM.\n");
-    const u8 model = Ask("Modelo da maquina (ex.: Panasonic FS-A1ST): ");
+    u8 model = 0;
+    if (!g_opt_model)
+    {
+        PutConsoleS("\nNao da para saber o modelo exato pela ROM.\n");
+        model = Ask("Modelo da maquina (ex.: Panasonic FS-A1ST): ");
+    }
     PutS("Modelo: ");
-    if (model)
+    if (g_opt_model)
+        PutS(g_opt_model);
+    else if (model)
         PutAnswer();
     else
         PutS("nao informado");
@@ -1422,10 +1523,16 @@ static void Identify(u8 version, u8 cpu_at_start)
     PutU(g_timer_want);
     PutS(")\n");
 
-    PutConsoleS("\nO programa nao identifica o cartucho do V9990.\n");
-    const u8 card = Ask("Cartucho do V9990 (ex.: TRH9000, GFX9000, Video9000, PowerGraph): ");
+    u8 card = 0;
+    if (!g_opt_card)
+    {
+        PutConsoleS("\nO programa nao identifica o cartucho do V9990.\n");
+        card = Ask("Cartucho do V9990 (ex.: TRH9000, GFX9000, Video9000, PowerGraph): ");
+    }
     PutS("V9990: ");
-    if (card)
+    if (g_opt_card)
+        PutS(g_opt_card);
+    else if (card)
         PutAnswer();
     else
         PutS("nao informado");
@@ -1445,9 +1552,14 @@ static void Identify(u8 version, u8 cpu_at_start)
     const c8* question = clock_ok
         ? "Enter se a data e a hora estao certas, ou digite (AAAA-MM-DD HH:MM): "
         : "O relogio parece errado. Digite a data e a hora (AAAA-MM-DD HH:MM): ";
-    const u8 typed = Ask(question);
+    const u8 typed = g_opt_date_set ? 0 : Ask(question);
     PutS("Data do teste: ");
-    if (typed)
+    if (g_opt_date)
+    {
+        PutS(g_opt_date);
+        PutS(" (argumento)");
+    }
+    else if (typed)
     {
         PutAnswer();
         PutS(" (digitada)");
@@ -1456,7 +1568,10 @@ static void Identify(u8 version, u8 cpu_at_start)
     {
         PutU(g_year); PutC('-'); Put2(g_month); PutC('-'); Put2(g_day);
         PutC(' '); Put2(g_hour); PutC(':'); Put2(g_minute);
-        PutS(clock_ok ? " (relogio do MSX, confirmada)" : " (relogio do MSX, nao confirmada)");
+        if (g_opt_date_set)
+            PutS(clock_ok ? " (relogio do MSX, aceito por argumento)" : " (relogio do MSX, aceito por argumento; parece errado)");
+        else
+            PutS(clock_ok ? " (relogio do MSX, confirmada)" : " (relogio do MSX, nao confirmada)");
     }
     PutC('\n');
 }
@@ -1470,6 +1585,8 @@ void main(void)
     g_handle = 0;
     g_save_error = FALSE;
     g_v9_ready = FALSE;
+    if (!ReadArgs())
+        return;
     ChooseName();
     PutS("V9MEDIR " V9MEDIR_VERSION " - medidas do V9990\n");
     PutS("Arquivo: ");

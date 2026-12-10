@@ -42,7 +42,8 @@ Passos:
    no prompt do MSX-DOS, rode `V9MEDIR`.
 3. Responda, na saída de vídeo do MSX, o que o programa não detecta: o
    modelo da máquina, o cartucho do V9990 e a data e a hora (se o relógio do
-   MSX estiver certo, basta Enter).
+   MSX estiver certo, basta Enter). Essas respostas também podem ir como
+   argumentos, e aí o programa não pergunta (veja abaixo).
 4. O programa pede, então, para mudar o monitor para a **saída do V9990**.
    Daqui em diante, todas as mensagens aparecem lá (e também na saída do MSX,
    para quem tem dois monitores). Aperte Enter e troque o monitor.
@@ -59,6 +60,32 @@ Passos:
    esse arquivo já existir, o programa usa o primeiro nome livre entre
    `V9MED02.TXT` e `V9MED99.TXT`, e nenhuma rodada apaga a anterior. O nome
    usado aparece na tela no fim e na segunda linha do arquivo (`Arquivo:`).
+
+### Argumentos
+
+Desde a versão 1.5, os argumentos substituem as perguntas do início:
+
+```
+V9MEDIR /M:modelo /C:cartucho /D:AAAA-MM-DD HH:MM
+```
+
+- `/M:texto`: modelo da máquina. Inclua o estado do turbo, se houver
+  (por exemplo, `/M:SM-X HB SETSMART -41`).
+- `/C:texto`: cartucho do V9990.
+- `/D:texto`: data e hora; `/D` sem valor aceita o relógio do MSX.
+- `/?`: mostra a ajuda.
+
+Cada argumento é opcional: o que faltar, o programa pergunta. O valor vai
+até o próximo ` /` ou o fim da linha, então pode ter espaços, mas não pode
+ter ` /` (o MSX-DOS 2 tira as aspas da linha de comando). Exemplo, sem
+nenhuma pergunta:
+
+```
+V9MEDIR /M:SM-X HB SETSMART -0A40 /C:TRH9000 /D
+```
+
+O programa ainda espera o Enter para mudar o monitor, o espaço para começar
+e as respostas S/N do teste da paleta, que são parte da medida.
 
 O arquivo é regravado depois de cada grupo de medidas: se algo travar, o que
 já foi medido fica salvo. A última linha da saída do V9990 mostra o passo em
@@ -171,7 +198,11 @@ To run it: copy [`bin/V9MEDIR.COM`](bin/V9MEDIR.COM) to an MSX-DOS 2 or
 Nextor disk and run `V9MEDIR` (the prompts are in Portuguese):
 
 1. On the MSX video output, type the machine model, the V9990 cartridge and
-   the date (Enter keeps the clock's date).
+   the date (Enter keeps the clock's date). Since version 1.5 these can be
+   given as arguments instead, and the program won't ask:
+   `V9MEDIR /M:model /C:cartridge /D:YYYY-MM-DD HH:MM` (`/D` alone keeps
+   the clock's date, `/?` shows help). A value runs until the next ` /`, so
+   it may contain spaces, e.g. `V9MEDIR /M:SM-X HB SETSMART -41 /C:TRH9000 /D`.
 2. Press Enter and switch your monitor to the **V9990 output**. From then on
    every message is shown there.
 3. Press **space** to start. Do not press anything for about a minute.
