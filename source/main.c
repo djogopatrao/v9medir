@@ -14,9 +14,15 @@
 //   4. Paleta: última linha em que a interrupção de linha dispara, e o
 //      chuvisco da gravação da paleta em cada momento do quadro (perguntado
 //      ao usuário com S/N).
+//   5. Teste dos 512 KiB da VRAM: cada byte gravado e lido de volta com
+//      0x00, 0xFF, 0x55, 0xAA, um padrão que depende do endereço e o
+//      complemento dele, e a retenção (o padrão do endereço lido de novo
+//      depois de 10 s com a imagem ligada).
 //
 // Argumentos (opcionais) substituem as perguntas digitadas no início:
 //   V9MEDIR /M:modelo /C:cartucho /D:AAAA-MM-DD HH:MM
+// /V roda só o grupo 5, em rodadas seguidas até segurar o espaço (para
+// deixar a máquina esquentar testando).
 // O valor vai até o próximo " /" ou o fim (o MSX-DOS 2 tira as aspas da
 // linha de comando, então um valor não pode conter " /").
 // /D sem valor aceita o relógio do MSX. /? mostra a ajuda.
@@ -73,6 +79,7 @@ static c8* g_opt_model;
 static c8* g_opt_card;
 static c8* g_opt_date;
 static bool g_opt_date_set;
+static bool g_opt_vram;   // /V: só o teste da VRAM, em rodadas
 
 static u8 g_buf[WRITE_MAX];
 static u8 g_back[BMLL_WINDOW];
@@ -397,7 +404,7 @@ static u8 RomByte(void) __naked
 
 // Data e hora do MSX-DOS 2 (_GDATE 2Ah, _GTIME 2Ch).
 u16 g_year;
-u8 g_month, g_day, g_hour, g_minute;
+u8 g_month, g_day, g_hour, g_minute, g_second;
 static void ReadClock(void) __naked
 {
     __asm
@@ -415,6 +422,8 @@ static void ReadClock(void) __naked
     ld   (_g_hour), a
     ld   a, l
     ld   (_g_minute), a
+    ld   a, d
+    ld   (_g_second), a
     pop  ix
     ret
     __endasm;
@@ -471,6 +480,21 @@ static u16 CountLoops(void) __naked
     jp   z, 00004$
     dec  c
     jp   nz, 00003$
+    ei
+    ret
+    __endasm;
+}
+
+// KILBUF (0156h) pela BIOS: esvazia o buffer do teclado (o espaço segurado
+// para parar o grupo 5 com as interrupções ligadas).
+static void KillBuffer(void) __naked
+{
+    __asm
+    push ix
+    ld   iy, (0xFCC0)
+    ld   ix, #0x0156
+    call 0x001C
+    pop  ix
     ei
     ret
     __endasm;
@@ -1297,6 +1321,264 @@ static void Group4Snow(void)
     }
 }
 
+//=============================================================================
+// Grupo 5: teste da VRAM
+//=============================================================================
+
+// Toda a VRAM (512 KiB, endereços da CPU 0x00000–0x7FFFF), em blocos de
+// 1 KiB, com a imagem desligada: grava o padrão inteiro e depois lê e
+// compara. Um bloco com erro é lido de novo: o erro que se repete está na
+// VRAM ("fixos"); o que some na releitura foi da leitura (barramento, RAM do
+// MSX). A retenção grava o padrão do endereço, liga a imagem com os sprites
+// (o V9990 lendo a VRAM e fazendo o refresh, como num jogo) por 10 s e só
+// então lê.
+static void Put2(u8 value);
+
+#define VRAM_SIZE   0x80000UL
+#define VRAM_BLOCK  1024
+#define VRAM_BLOCKS (VRAM_SIZE / VRAM_BLOCK)
+
+static const c8* const VRAM_NAMES[] = {
+    "00      ", "FF      ", "55      ", "AA      ",
+    "endereco", "~ender. ", "retencao",
+};
+#define VRAM_PASSES 7
+
+// Padrão do endereço: byte baixo XOR byte do meio XOR (bits 16–18 × 47h).
+// Trocar qualquer bit do endereço muda o byte, então um endereço que cai
+// noutro (linha de endereço solta ou em curto) aparece como erro.
+static u8 g_vram_pass;
+static u8 VramChunkKey(u32 addr)
+{
+    return (u8)(addr >> 8) ^ (u8)((u8)(addr >> 16) * 0x47);
+}
+
+// 256 bytes em g_fill_ptr: o índice (0–255) XOR g_fill_key.
+u8* g_fill_ptr;
+u8 g_fill_key;
+static void FillXor(void) __naked
+{
+    __asm
+    ld   hl, (_g_fill_ptr)
+    ld   a, (_g_fill_key)
+    ld   c, a
+    ld   e, #0
+00001$:
+    ld   a, e
+    xor  a, c
+    ld   (hl), a
+    inc  hl
+    inc  e
+    jr   nz, 00001$
+    ret
+    __endasm;
+}
+
+// O bloco de 1 KiB em g_buf com g_fill_key.
+static void FillConst(void) __naked
+{
+    __asm
+    ld   hl, #_g_buf
+    ld   a, (_g_fill_key)
+    ld   (hl), a
+    ld   de, #_g_buf + 1
+    ld   bc, #1023
+    ldir
+    ret
+    __endasm;
+}
+
+// Bytes diferentes entre g_back e g_buf (1 KiB).
+u16 g_cmp;
+static u16 VramCompare(void) __naked
+{
+    __asm
+    ld   hl, #0
+    ld   (_g_cmp), hl
+    ld   hl, #_g_back
+    ld   de, #_g_buf
+    ld   c, #4
+    ld   b, #0
+00001$:
+    ld   a, (de)
+    cp   a, (hl)
+    jr   nz, 00003$
+00002$:
+    inc  hl
+    inc  de
+    djnz 00001$
+    dec  c
+    jr   nz, 00001$
+    ld   de, (_g_cmp)
+    ret
+00003$:
+    push hl
+    ld   hl, (_g_cmp)
+    inc  hl
+    ld   (_g_cmp), hl
+    pop  hl
+    jr   00002$
+    __endasm;
+}
+
+static void VramExpected(u32 addr)
+{
+    static const u8 CONSTS[] = { 0x00, 0xFF, 0x55, 0xAA };
+    if (g_vram_pass < 4)
+    {
+        g_fill_key = CONSTS[g_vram_pass];
+        FillConst();
+        return;
+    }
+    const u8 flip = g_vram_pass == 5 ? 0xFF : 0x00;
+    for (u16 i = 0; i < VRAM_BLOCK; i += 256)
+    {
+        g_fill_key = VramChunkKey(addr + i) ^ flip;
+        g_fill_ptr = g_buf + i;
+        FillXor();
+    }
+}
+
+// Resultado de uma passada.
+static u32 g_vram_errors;
+static u32 g_vram_fixed;
+static u32 g_vram_first;
+static u8 g_vram_got, g_vram_want;
+static u8 g_vram_bits;      // OU dos bits errados
+static u8 g_vram_regions;   // bit n = erro em 0xn0000–0xnFFFF
+static u32 g_vram_total;    // erros de todas as passadas da rodada
+
+static void VramWriteAll(void)
+{
+    for (u16 b = 0; b < VRAM_BLOCKS; ++b)
+    {
+        const u32 addr = (u32)b * VRAM_BLOCK;
+        VramExpected(addr);
+        V9_WriteVRAM(addr, g_buf, VRAM_BLOCK);
+    }
+}
+
+static void VramCheckAll(void)
+{
+    g_vram_errors = 0;
+    g_vram_fixed = 0;
+    g_vram_bits = 0;
+    g_vram_regions = 0;
+    for (u16 b = 0; b < VRAM_BLOCKS; ++b)
+    {
+        const u32 addr = (u32)b * VRAM_BLOCK;
+        VramExpected(addr);
+        V9_ReadVRAM(addr, g_back, VRAM_BLOCK);
+        const u16 n = VramCompare();
+        if (!n)
+            continue;
+        for (u16 i = 0; i < VRAM_BLOCK; ++i)
+        {
+            if (g_back[i] == g_buf[i])
+                continue;
+            if (!g_vram_errors)
+            {
+                g_vram_first = addr + i;
+                g_vram_got = g_back[i];
+                g_vram_want = g_buf[i];
+            }
+            ++g_vram_errors;
+            g_vram_bits |= g_back[i] ^ g_buf[i];
+        }
+        g_vram_regions |= 1 << (u8)(addr >> 16);
+        V9_ReadVRAM(addr, g_back, VRAM_BLOCK);
+        g_vram_fixed += VramCompare();
+    }
+    g_vram_total += g_vram_errors;
+}
+
+// Espaço apertado (linha 8, bit 0).
+static bool SpaceDown(void)
+{
+    return !(KeyRow(8) & 0x01);
+}
+
+static bool g_vram_stop;
+
+// Uma rodada: as 7 passadas, uma linha G5 por passada (no modo /V, uma
+// linha só se tudo estiver certo). Para no fim da passada em que o espaço
+// estiver apertado.
+static void Group5(u8 cpu, u16 round)
+{
+    const u16 line_start = g_txt_len;
+    g_vram_total = 0;
+    ReadClock();
+    PutS("G5 ");
+    PutS(cpu ? "R800 " : "Z80  ");
+    if (round)
+    {
+        PutS("rodada ");
+        PutU(round);
+        PutC(' ');
+    }
+    Put2(g_hour); PutC(':'); Put2(g_minute); PutC(':'); Put2(g_second);
+    PutC('\n');
+    u8 done = 0;
+    for (u8 pass = 0; pass < VRAM_PASSES; ++pass)
+    {
+        g_vram_pass = pass < 6 ? pass : 4;
+        SetR8(FALSE, TRUE);
+        Settle();
+        VramWriteAll();
+        if (pass == 6)
+        {
+            SetR8(TRUE, TRUE);
+            DisableInterrupt();
+            for (u16 f = 0; f < 600; ++f)
+                SyncVR();
+            EnableInterrupt();
+            SetR8(FALSE, TRUE);
+            Settle();
+        }
+        VramCheckAll();
+        ++done;
+        PutS("G5 ");
+        PutS(VRAM_NAMES[pass]);
+        PutS(" erros=");
+        PutU(g_vram_errors);
+        if (g_vram_errors)
+        {
+            PutS(" fixos=");
+            PutU(g_vram_fixed);
+            PutS(" primeiro=");
+            PutHex(g_vram_first, 5);
+            PutS(" lido=");
+            PutHex(g_vram_got, 2);
+            PutS(" certo=");
+            PutHex(g_vram_want, 2);
+            PutS(" bits=");
+            PutHex(g_vram_bits, 2);
+            PutS(" regioes(64K)=");
+            PutHex(g_vram_regions, 2);
+        }
+        PutC('\n');
+        if (SpaceDown())
+        {
+            g_vram_stop = TRUE;
+            break;
+        }
+    }
+    if (round && !g_vram_total && done == VRAM_PASSES)
+    {
+        // Rodada sem erros: só uma linha no arquivo.
+        g_txt_len = line_start;
+        PutS("G5 ");
+        PutS(cpu ? "R800 " : "Z80  ");
+        PutS("rodada ");
+        PutU(round);
+        PutC(' ');
+        Put2(g_hour); PutC(':'); Put2(g_minute); PutC(':'); Put2(g_second);
+        PutS(" sem erros\n");
+    }
+    else if (done < VRAM_PASSES)
+        PutS("G5 rodada interrompida pelo espaco\n");
+}
+
 
 //=============================================================================
 // Identificação: máquina, CPU, V9990, data e hora
@@ -1387,12 +1669,14 @@ static void CheckTimer(void)
 static void PutUsage(void)
 {
     PutConsoleS(
-        "Uso: V9MEDIR [/M:modelo] [/C:cartucho] [/D[:data]]\n"
+        "Uso: V9MEDIR [/M:modelo] [/C:cartucho] [/D[:data]] [/V]\n"
         "  /M:texto  modelo da maquina (e o turbo,\n"
         "            se houver)\n"
         "  /C:texto  cartucho do V9990\n"
         "  /D:texto  data e hora (AAAA-MM-DD HH:MM)\n"
         "  /D        aceita o relogio do MSX\n"
+        "  /V        so o teste da VRAM, em rodadas\n"
+        "            ate segurar o ESPACO\n"
         "O valor vai ate o proximo \" /\". Sem\n"
         "argumento, o programa pergunta.\n"
         "Ex.: V9MEDIR /M:SM-X HB SETSMART -41\n"
@@ -1411,6 +1695,7 @@ static bool ReadArgs(void)
     g_opt_card = 0;
     g_opt_date = 0;
     g_opt_date_set = FALSE;
+    g_opt_vram = FALSE;
     c8* p = g_args;
     c8* start;
     for (;;)
@@ -1450,6 +1735,7 @@ static bool ReadArgs(void)
         case 'M': if (!value) goto bad; g_opt_model = value; break;
         case 'C': if (!value) goto bad; g_opt_card = value; break;
         case 'D': g_opt_date = value; g_opt_date_set = TRUE; break;
+        case 'V': if (value) goto bad; g_opt_vram = TRUE; break;
         case '?':
         case 'H':
             PutUsage();
@@ -1576,6 +1862,86 @@ static void Identify(u8 version, u8 cpu_at_start)
     PutC('\n');
 }
 
+// /V: rodadas do grupo 5 até segurar o espaço, com o arquivo regravado
+// depois de cada uma; entre as rodadas, o resumo na saída do V9990.
+static void RunVramRounds(u8 cpu)
+{
+    V9Clear();
+    V9Line("V9MEDIR - teste da VRAM");
+    V9Line("Versao " V9MEDIR_VERSION);
+    V9Line("");
+    V9Line("Rodadas seguidas. A imagem fica");
+    V9Line("apagada (e com lixo por 10 s).");
+    V9Line("Para parar, segure ESPACO.");
+    V9Line("Aperte ESPACO para comecar.");
+    WaitSpace();
+    PutS("== Grupo 5: teste da VRAM (512 KiB), rodadas\n");
+    SaveFile();
+    g_vram_stop = FALSE;
+    u32 total = 0;
+    u16 bad_rounds = 0;
+    u16 round = 1;
+    for (; ; ++round)
+    {
+        V9Status("Testando a VRAM...");
+        Group5(cpu, round);
+        total += g_vram_total;
+        if (g_vram_total)
+            ++bad_rounds;
+        Setup();
+        SaveFile();
+        V9Clear();
+        c8 line[40];
+        u8 k = 0;
+        // "Rodada n: sem erros" ou "Rodada n: ERROS".
+        static const c8 ROUND[] = "Rodada ";
+        for (u8 i = 0; ROUND[i]; ++i)
+            line[k++] = ROUND[i];
+        {
+            c8 digits[6];
+            u8 n = 0;
+            u16 v = round;
+            do { digits[n++] = '0' + v % 10; v /= 10; } while (v);
+            while (n)
+                line[k++] = digits[--n];
+        }
+        static const c8 OK[] = ": sem erros";
+        static const c8 BAD[] = ": ERROS (ver arquivo)";
+        const c8* tail = g_vram_total ? BAD : OK;
+        for (u8 i = 0; tail[i]; ++i)
+            line[k++] = tail[i];
+        line[k] = 0;
+        V9Line(line);
+        V9Line(bad_rounds ? "Houve rodadas com erro." : "Nenhuma rodada com erro.");
+        V9Line("Segure ESPACO para parar.");
+        if (g_vram_stop || g_txt_len > sizeof(g_txt) - 1024)
+            break;
+        // Um segundo para ler o resumo (e soltar ou segurar o espaço).
+        SetR8(TRUE, TRUE);
+        DisableInterrupt();
+        for (u8 f = 0; f < 60 && !SpaceDown(); ++f)
+            SyncVR();
+        EnableInterrupt();
+        if (SpaceDown())
+            break;
+    }
+    PutS("G5 fim: ");
+    PutU(round);
+    PutS(" rodadas, ");
+    PutU(bad_rounds);
+    PutS(" com erro, ");
+    PutU(total);
+    PutS(" bytes errados no total\n");
+    if (g_txt_len > sizeof(g_txt) - 1024)
+        PutS("G5 parou: o arquivo encheu\n");
+    // Espera soltar o espaço e esvazia o buffer do teclado.
+    DisableInterrupt();
+    while (SpaceDown())
+        ;
+    EnableInterrupt();
+    KillBuffer();
+}
+
 //=============================================================================
 
 void main(void)
@@ -1611,17 +1977,22 @@ void main(void)
     PutConsoleS("\nAperte Enter e mude o monitor para a\nsaida do V9990: daqui em diante, as\nmensagens aparecem la.\n");
     ReadLine();
     Setup();
+    if (g_opt_vram)
+    {
+        RunVramRounds(g_turbo_r && (GetCpu() & 0x03) ? 1 : 0);
+        goto finish;
+    }
     V9Clear();
     V9Line("V9MEDIR - medidas do V9990");
     V9Line("Versao " V9MEDIR_VERSION);
     V9Line("");
-    V9Line("Leva cerca de um minuto. Nao");
+    V9Line("Leva cerca de dois minutos. Nao");
     V9Line("aperte nada: a imagem vai");
     V9Line("apagar e piscar.");
     V9Line("Aperte ESPACO para comecar.");
     WaitSpace();
 
-    V9Group(g_timer ? "Grupo 1 de 4: gravacoes da CPU" : "Grupo 1 de 2: gravacoes da CPU");
+    V9Group(g_timer ? "Grupo 1 de 5: gravacoes da CPU" : "Grupo 1 de 3: gravacoes da CPU");
     PutS("== Grupo 1: gravacoes da CPU na VRAM (4 repeticoes)\n");
     if (g_turbo_r)
     {
@@ -1643,23 +2014,34 @@ void main(void)
     }
     SaveFile();
 
-    V9Group(g_timer ? "Grupo 2 de 4: BMLL" : "Grupo 2 de 2: BMLL");
+    V9Group(g_timer ? "Grupo 2 de 5: BMLL" : "Grupo 2 de 3: BMLL");
     PutS("== Grupo 2: BMLL e o byte baixo da contagem\n");
     Group2();
     SaveFile();
 
     if (g_timer)
     {
-        V9Group("Grupo 3 de 4: tempo do blitter");
+        V9Group("Grupo 3 de 5: tempo do blitter");
         PutS("== Grupo 3: tempo do blitter (min..max de 3)\n");
         Group3();
         SaveFile();
-        V9Group("Grupo 4 de 4: paleta");
+        V9Group("Grupo 4 de 5: paleta");
         PutS("== Grupo 4: paleta\n");
         Group4Lines();
         SaveFile();
         Group4Snow();
+        SaveFile();
     }
+
+    V9Group(g_timer ? "Grupo 5 de 5: teste da VRAM" : "Grupo 3 de 3: teste da VRAM");
+    V9Line("A imagem fica apagada (e, no");
+    V9Line("fim, com lixo por 10 s).");
+    Settle();
+    PutS("== Grupo 5: teste da VRAM (512 KiB)\n");
+    g_vram_stop = FALSE;
+    Group5(g_turbo_r ? 1 : 0, 0);
+    Setup();
+finish:
     SaveFile();
     V9Clear();
     if (g_save_error)

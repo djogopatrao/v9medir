@@ -13,7 +13,11 @@ emuladores ainda não simulam ou simulam sem medida no aparelho:
 - quanto tempo o blitter (LMMM, LMMV, BMLL) leva com a imagem desligada,
   dentro da imagem e no retraço, com e sem sprites;
 - a última linha em que a interrupção de linha (HIRQ) dispara;
-- onde gravar a paleta faz aparecer "chuvisco" na imagem.
+- onde gravar a paleta faz aparecer "chuvisco" na imagem;
+- se a VRAM inteira (512 KiB) guarda o que foi gravado, inclusive depois de
+  10 s com a imagem ligada (desde a versão 1.6). Com `/V`, o teste da VRAM
+  roda sozinho, em rodadas seguidas, para pegar falhas que só aparecem com o
+  aparelho quente.
 
 Quanto mais máquinas e cartuchos forem medidos, melhor ficam os emuladores
 e os jogos para o V9990. **Rode no seu MSX e mande o resultado!**
@@ -48,7 +52,7 @@ Passos:
    Daqui em diante, todas as mensagens aparecem lá (e também na saída do MSX,
    para quem tem dois monitores). Aperte Enter e troque o monitor.
 5. Na saída do V9990, aperte **espaço** para começar. As medidas levam cerca
-   de um minuto; não aperte nada enquanto elas rodam. A imagem vai apagar e
+   de dois minutos; não aperte nada enquanto elas rodam. A imagem vai apagar e
    piscar.
 6. No fim, o programa grava a paleta a cada quadro, em cinco momentos
    diferentes, uma etapa de cada vez. Olhe a imagem (fundo azul, quadrados
@@ -73,6 +77,11 @@ V9MEDIR /M:modelo /C:cartucho /D:AAAA-MM-DD HH:MM
   (por exemplo, `/M:SM-X HB SETSMART -41`).
 - `/C:texto`: cartucho do V9990.
 - `/D:texto`: data e hora; `/D` sem valor aceita o relógio do MSX.
+- `/V`: roda só o teste da VRAM (grupo 5), em rodadas seguidas, até você
+  segurar o **espaço** (a rodada em curso para no fim da passada). O arquivo
+  é regravado depois de cada rodada; uma rodada sem erro ocupa uma linha.
+  Cada rodada leva cerca de 50 s no R800 (no openMSX), 10 deles com lixo na imagem (a
+  retenção).
 - `/?`: mostra a ajuda.
 
 Cada argumento é opcional: o que faltar, o programa pergunta. O valor vai
@@ -154,6 +163,18 @@ Os tempos (`us`) vêm do temporizador do sistema do turbo R (portas E6h/E7h,
 - `G4 HIRQ`: para cada linha de 220 a 240, `+` se a interrupção de linha
   disparou e `-` se não.
 - `G4 chuvisco`: a resposta (S/N) de cada etapa da paleta.
+- `G5`: teste da VRAM. A primeira linha traz a CPU, a rodada (com `/V`) e a
+  hora. Cada passada grava os 512 KiB inteiros (endereços da CPU
+  `00000`–`7FFFF`) com a imagem desligada e depois lê e compara: `00`, `FF`,
+  `55`, `AA`, `endereco` (o byte depende de todos os bits do endereço, para
+  pegar uma linha de endereço solta ou em curto), `~ender.` (o complemento) e
+  `retencao` (o padrão do endereço, lido depois de 10 s com a imagem e os
+  sprites ligados). `erros` é o total de bytes errados (deve ser 0). Com
+  erro: `fixos`, quantos continuam errados numa segunda leitura do bloco (os
+  que somem foram da leitura, não da VRAM); `primeiro`, `lido` e `certo`, o
+  primeiro byte errado; `bits`, o OU dos bits errados (um bit só aponta para
+  um chip ou uma trilha); `regioes(64K)`, um bit por bloco de 64 KiB com
+  erro (bit 0 = `00000`–`0FFFF`, ..., bit 7 = `70000`–`7FFFF`).
 
 ## Como compilar
 
@@ -192,7 +213,11 @@ Video9000, TRH9000, PowerGraph...) on real MSX hardware: lost bytes and
 timing of fast CPU writes to VRAM, the BMLL behaviour when the low byte of
 the count is 0, blitter command timing (display off, active display,
 retrace; with and without sprites), the last line where the line interrupt
-fires, and where palette writes cause visible "snow".
+fires, and where palette writes cause visible "snow". Since version 1.6 it
+also tests the whole 512 KiB VRAM (fixed patterns, an address pattern and its
+complement, and retention after 10 s with the display on); `V9MEDIR /V` runs
+only that test, round after round until you hold space, to catch faults that
+show up once the hardware is warm.
 
 To run it: copy [`bin/V9MEDIR.COM`](bin/V9MEDIR.COM) to an MSX-DOS 2 or
 Nextor disk and run `V9MEDIR` (the prompts are in Portuguese):
